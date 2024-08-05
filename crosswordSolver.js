@@ -1,89 +1,128 @@
-function crosswordSolver(puzzle, words) {
-    // Split the puzzle into rows
-    const rows = puzzle.split('\n');
-
-    // Create a 2D array to represent the puzzle
-    const puzzleArray = rows.map(row => row.split(''));
-
-    // Create a set to keep track of used words
-    const usedWords = new Set();
-
-    // Function to check if a word can be placed at a given position
-    function canPlaceWord(word, row, col, direction) {
-        // Check if the word is already used
-        if (usedWords.has(word)) return false;
-
-        // Check if the word can be placed horizontally
-        if (direction === 'h') {
-            for (let i = 0; i < word.length; i++) {
-                if (puzzleArray[row][col + i] !== '.' && puzzleArray[row][col + i] !== word[i]) return false;
-            }
-        }
-        // Check if the word can be placed vertically
-        else if (direction === 'v') {
-            for (let i = 0; i < word.length; i++) {
-                if (puzzleArray[row + i][col] !== '.' && puzzleArray[row + i][col] !== word[i]) return false;
-            }
-        }
-
-        return true;
+function crosswordSolver(emptyPuzzle, words) {
+    // Split the puzzle string into rows
+    let puzzle = emptyPuzzle.split('\n');
+    for (let i = 0; i < puzzle.length; i++) {
+        puzzle[i] = puzzle[i].split('');
     }
 
-    // Function to place a word at a given position
-    function placeWord(word, row, col, direction) {
-        usedWords.add(word);
+    // Find word spots
+    let wordPositions = [];
+    findWordPositions(puzzle, wordPositions);
 
-        // Place the word horizontally
-        if (direction === 'h') {
-            for (let i = 0; i < word.length; i++) {
-                puzzleArray[row][col + i] = word[i];
-            }
+    // Sort words by length, longest first (biggest words are the hardest)
+    words.sort(function(a, b) {
+        return b.length - a.length;
+    });
+
+    // Try to fit words into the spots
+    if (fillWords(puzzle, wordPositions, words)) {
+        for (let i = 0; i < puzzle.length; i++) {
+            console.log(puzzle[i].join(''));
         }
-        // Place the word vertically
-        else if (direction === 'v') {
-            for (let i = 0; i < word.length; i++) {
-                puzzleArray[row + i][col] = word[i];
-            }
-        }
+    } else {
+        console.log('Error');
     }
+}
 
-    // Function to solve the puzzle
-    function solve() {
-        for (let row = 0; row < puzzleArray.length; row++) {
-            for (let col = 0; col < puzzleArray[row].length; col++) {
-                // Check if the current position is a number
-                if (!isNaN(puzzleArray[row][col])) {
-                    const num = parseInt(puzzleArray[row][col]);
+function findWordPositions(puzzle, wordPositions) {
+    let rows = puzzle.length;
+    let cols = puzzle[0].length;
 
-                    // Check if the number is valid
-                    if (num < 1 || num > words.length) return 'Error';
-
-                    // Get the word to place
-                    const word = words[num - 1];
-
-                    // Check if the word can be placed horizontally
-                    if (canPlaceWord(word, row, col, 'h')) {
-                        placeWord(word, row, col, 'h');
-                    }
-                    // Check if the word can be placed vertically
-                    else if (canPlaceWord(word, row, col, 'v')) {
-                        placeWord(word, row, col, 'v');
-                    }
-                    // If the word cannot be placed, return 'Error'
-                    else {
-                        return 'Error';
-                    }
+    // Horizontal words
+    for (let i = 0; i < rows; i++) {
+        for (let j = 0; j < cols; j++) {
+            if (puzzle[i][j] > '0' && puzzle[i][j] <= '9') {
+                let len = 0;
+                for (let k = j; k < cols && puzzle[i][k] === '.'; k++) {
+                    len++;
+                }
+                if (len > 0) {
+                    wordPositions.push({row: i, col: j, len: len, dir: 'H'});
                 }
             }
         }
-
-        // Convert the puzzle array back to a string
-        const solvedPuzzle = puzzleArray.map(row => row.join('')).join('\n');
-
-        return solvedPuzzle;
     }
 
-    // Call the solve function and print the result
-    const result = solve();
-    console.log(result);
+    // Vertical words
+    for (let j = 0; j < cols; j++) {
+        for (let i = 0; i < rows; i++) {
+            if (puzzle[i][j] > '0' && puzzle[i][j] <= '9') {
+                let len = 0;
+                for (let k = i; k < rows && puzzle[k][j] === '.'; k++) {
+                    len++;
+                }
+                if (len > 0) {
+                    wordPositions.push({row: i, col: j, len: len, dir: 'V'});
+                }
+            }
+        }
+    }
+}
+
+function fillWords(puzzle, wordPositions, words) {
+    if (words.length === 0) {
+        return true; // All words are placed
+    }
+
+    let word = words.pop();
+
+    for (let i = 0; i < wordPositions.length; i++) {
+        let pos = wordPositions[i];
+        if (pos.len === word.length) {
+            if (canPlaceWord(puzzle, word, pos)) {
+                let backup = placeWord(puzzle, word, pos);
+                if (fillWords(puzzle, wordPositions.slice(0, i).concat(wordPositions.slice(i + 1)), words)) {
+                    return true;
+                }
+                restoreWord(puzzle, backup);
+            }
+        }
+    }
+
+    words.push(word);
+    return false; //This word can't fit here
+}
+
+function canPlaceWord(puzzle, word, pos) {
+    let row = pos.row;
+    let col = pos.col;
+    let len = pos.len;
+    let dir = pos.dir;
+
+    for (let i = 0; i < len; i++) {
+        let r = row + (dir === 'V' ? i : 0);
+        let c = col + (dir === 'H' ? i : 0);
+
+        if (puzzle[r][c] !== '.' && puzzle[r][c] !== word[i]) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+function placeWord(puzzle, word, pos) {
+    let row = pos.row;
+    let col = pos.col;
+    let len = pos.len;
+    let dir = pos.dir;
+    let backup = [];
+
+    for (let i = 0; i < len; i++) {
+        let r = row + (dir === 'V' ? i : 0);
+        let c = col + (dir === 'H' ? i : 0);
+        backup.push({r: r, c: c, char: puzzle[r][c]});
+        puzzle[r][c] = word[i];
+    }
+
+    return backup;
+}
+
+function restoreWord(puzzle, backup) {
+    for (let i = 0; i < backup.length; i++) {
+        let r = backup[i].r;
+        let c = backup[i].c;
+        let char = backup[i].char;
+        puzzle[r][c] = char;
+    }
 }
