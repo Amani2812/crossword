@@ -1,112 +1,89 @@
-function crosswordSolver(puzzleStr, wordList) {
-    // Parse the input puzzle string into a 2D array
-    const puzzleData = parsePuzzle(puzzleStr);
-    // Convert the word list into a set for easier manipulation
-    const wordsSet = new Set(wordList);
-    // Find all positions in the puzzle where words can be placed
-    const positions = findPositions(puzzleData);
+function crosswordSolver(puzzle, words) {
+    // Split the puzzle into rows
+    const rows = puzzle.split('\n');
 
-    // Attempt to solve the puzzle, starting from the first position
-    if (!solve(puzzleData, positions, wordsSet, 0)) {
-        console.log("Error"); // Print error message if puzzle can't be solved
-    } else {
-        console.log(formatPuzzle(puzzleData)); // Print the solved puzzle
+    // Create a 2D array to represent the puzzle
+    const puzzleArray = rows.map(row => row.split(''));
+
+    // Create a set to keep track of used words
+    const usedWords = new Set();
+
+    // Function to check if a word can be placed at a given position
+    function canPlaceWord(word, row, col, direction) {
+        // Check if the word is already used
+        if (usedWords.has(word)) return false;
+
+        // Check if the word can be placed horizontally
+        if (direction === 'h') {
+            for (let i = 0; i < word.length; i++) {
+                if (puzzleArray[row][col + i] !== '.' && puzzleArray[row][col + i] !== word[i]) return false;
+            }
+        }
+        // Check if the word can be placed vertically
+        else if (direction === 'v') {
+            for (let i = 0; i < word.length; i++) {
+                if (puzzleArray[row + i][col] !== '.' && puzzleArray[row + i][col] !== word[i]) return false;
+            }
+        }
+
+        return true;
     }
-}
 
-function parsePuzzle(puzzleStr) {
-    // Convert the puzzle string into a 2D array of characters
-    return puzzleStr.split('\n').map(row => row.split(''));
-}
+    // Function to place a word at a given position
+    function placeWord(word, row, col, direction) {
+        usedWords.add(word);
 
-function findPositions(puzzleData) {
-    const positions = [];
-    // Loop through each cell in the puzzle
-    for (let r = 0; r < puzzleData.length; r++) {
-        for (let c = 0; c < puzzleData[r].length; c++) {
-            if (puzzleData[r][c] === '.') { // If the cell is empty
-                // Horizontal check: If at the start of a row or previous cell is not empty
-                if (c === 0 || puzzleData[r][c - 1] !== '.') {
-                    let length = 0;
-                    // Calculate the length of the horizontal empty space
-                    while (c + length < puzzleData[r].length && puzzleData[r][c + length] === '.') {
-                        length++;
+        // Place the word horizontally
+        if (direction === 'h') {
+            for (let i = 0; i < word.length; i++) {
+                puzzleArray[row][col + i] = word[i];
+            }
+        }
+        // Place the word vertically
+        else if (direction === 'v') {
+            for (let i = 0; i < word.length; i++) {
+                puzzleArray[row + i][col] = word[i];
+            }
+        }
+    }
+
+    // Function to solve the puzzle
+    function solve() {
+        for (let row = 0; row < puzzleArray.length; row++) {
+            for (let col = 0; col < puzzleArray[row].length; col++) {
+                // Check if the current position is a number
+                if (!isNaN(puzzleArray[row][col])) {
+                    const num = parseInt(puzzleArray[row][col]);
+
+                    // Check if the number is valid
+                    if (num < 1 || num > words.length) return 'Error';
+
+                    // Get the word to place
+                    const word = words[num - 1];
+
+                    // Check if the word can be placed horizontally
+                    if (canPlaceWord(word, row, col, 'h')) {
+                        placeWord(word, row, col, 'h');
                     }
-                    // Add to positions if the length is greater than 1
-                    if (length > 1) {
-                        positions.push({ row: r, col: c, direction: 'H', length });
+                    // Check if the word can be placed vertically
+                    else if (canPlaceWord(word, row, col, 'v')) {
+                        placeWord(word, row, col, 'v');
                     }
-                }
-                // Vertical check: If at the start of a column or previous cell is not empty
-                if (r === 0 || puzzleData[r - 1][c] !== '.') {
-                    let length = 0;
-                    // Calculate the length of the vertical empty space
-                    while (r + length < puzzleData.length && puzzleData[r + length][c] === '.') {
-                        length++;
-                    }
-                    // Add to positions if the length is greater than 1
-                    if (length > 1) {
-                        positions.push({ row: r, col: c, direction: 'V', length });
+                    // If the word cannot be placed, return 'Error'
+                    else {
+                        return 'Error';
                     }
                 }
             }
         }
+
+        // Convert the puzzle array back to a string
+        const solvedPuzzle = puzzleArray.map(row => row.join('')).join('\n');
+
+        return solvedPuzzle;
     }
-    return positions;
-}
 
-function canPlaceWord(puzzleData, word, row, col, direction) {
-    const len = word.length;
-    if (direction === 'H') { // Horizontal placement check
-        if (col + len > puzzleData[row].length) return false; // Word exceeds row length
-        for (let i = 0; i < len; i++) {
-            // Check if the word can be placed at the current position
-            if (puzzleData[row][col + i] !== '.' && puzzleData[row][col + i] !== word[i]) return false;
-        }
-    } else { // Vertical placement check
-        if (row + len > puzzleData.length) return false; // Word exceeds column length
-        for (let i = 0; i < len; i++) {
-            // Check if the word can be placed at the current position
-            if (puzzleData[row + i][col] !== '.' && puzzleData[row + i][col] !== word[i]) return false;
-        }
-    }
-    return true; // Word can be placed
-}
-
-function placeWord(puzzleData, word, row, col, direction) {
-    if (direction === 'H') { // Place word horizontally
-        for (let i = 0; i < word.length; i++) {
-            puzzleData[row][col + i] = word[i];
-        }
-    } else { // Place word vertically
-        for (let i = 0; i < word.length; i++) {
-            puzzleData[row + i][col] = word[i];
-        }
-    }
-}
-
-function solve(puzzleData, positions, wordsSet, puzzleIndex) {
-    if (puzzleIndex === positions.length) return true; // Puzzle solved if all positions are filled
-
-    const { row, col, direction, length } = positions[puzzleIndex];
-    for (const word of wordsSet) {
-        // Check if the word can be placed in the current position
-        if (word.length === length && canPlaceWord(puzzleData, word, row, col, direction)) {
-            placeWord(puzzleData, word, row, col, direction); // Place the word
-            wordsSet.delete(word); // Remove the word from the set
-
-            // Recursively try to solve the rest of the puzzle
-            if (solve(puzzleData, positions, wordsSet, puzzleIndex + 1)) return true;
-
-            // If solving fails, backtrack by removing the word and adding it back to the set
-            wordsSet.add(word);
-            placeWord(puzzleData, '.'.repeat(length), row, col, direction); // Reset the position
-        }
-    }
-    return false; // Return false if the puzzle cannot be solved
-}
-
-function formatPuzzle(puzzleData) {
-    // Convert the 2D array back into a formatted string
-    return puzzleData.map(row => row.join('')).join('\n');
+    // Call the solve function and print the result
+    const result = solve();
+    console.log(result);
 }
